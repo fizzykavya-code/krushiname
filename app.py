@@ -1,6 +1,4 @@
 from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify
-import mysql.connector
-from mysql.connector import Error
 import os
 import mimetypes
 
@@ -15,60 +13,56 @@ app = Flask(__name__,
             template_folder=os.path.join(base_dir, 'templates'))
 app.secret_key = 'krushi_byapar_secret'
 
-# MySQL Configuration - User should update these
-db_config = {
-    'host': 'localhost',
-    'user': 'root',
-    'password': '',  # Update with MySQL password
-    'database': 'krushi_byapar'
-}
+# --- Mock Database (In-Memory) ---
+# This replaced SQL queries for a zero-database setup.
+USERS = [
+    {"id": 1, "username": "farmer1", "password": "pass123", "role": "farmer", "contact_info": "Address: Ward 5, Green Hill, +91-1234567890"},
+    {"id": 2, "username": "farmer2", "password": "pass123", "role": "farmer", "contact_info": "Address: Sunaulo Basti, +91-9876543210"},
+    {"id": 3, "username": "retailer1", "password": "pass123", "role": "retailer", "contact_info": "Shop: Bazzar Line, Kathmandu"}
+]
 
-def get_db_connection():
-    try:
-        connection = mysql.connector.connect(**db_config)
-        return connection
-    except Error as e:
-        print(f"Error connecting to MySQL: {e}")
-        return None
+CATEGORIES = ["fruits", "vegetables", "grains", "spices"]
+
+PRODUCTS = [
+    {"id": 1, "name": "Green Apples", "category": "fruits", "farmer_id": 1, "price": 5.00, "unit": "piece"},
+    {"id": 2, "name": "Red Apples", "category": "fruits", "farmer_id": 1, "price": 6.00, "unit": "piece"},
+    {"id": 3, "name": "Brown Rice", "category": "grains", "farmer_id": 1, "price": 45.00, "unit": "kg"},
+    {"id": 4, "name": "Black Pepper", "category": "spices", "farmer_id": 1, "price": 120.00, "unit": "100g"},
+    {"id": 5, "name": "Fresh Broccoli", "category": "vegetables", "farmer_id": 2, "price": 12.00, "unit": "piece"}
+]
+
+ORDERS = []
+
+# --- Helper Functions ---
+def get_user_by_id(uid):
+    return next((u for u in USERS if u['id'] == uid), None)
 
 # --- Routes ---
 
 @app.route('/')
 def index():
-    # Only redirect to home if splash is done (Handled in JS)
     return render_template('index.html')
 
 @app.route('/home')
 def home():
-    # Categories are fixed as requested
-    categories = ['fruits', 'vegetables', 'grains', 'spices']
-    return render_template('home.html', categories=categories)
+    return render_template('home.html', categories=CATEGORIES)
 
 @app.route('/category/<cat_name>')
 def category_view(cat_name):
-    conn = get_db_connection()
-    if not conn:
-        return "Database Connection Failed", 500
+    # Filter products by category
+    category_products = [p for p in PRODUCTS if p['category'] == cat_name]
     
-    cursor = conn.cursor(dictionary=True)
-    # Get products for this category
-    query = """
-    SELECT p.*, u.username as farmer_name 
-    FROM products p 
-    JOIN categories c ON p.category_id = c.id 
-    JOIN users u ON p.farmer_id = u.id 
-    WHERE c.name = %s
-    """
-    cursor.execute(query, (cat_name,))
-    products = cursor.fetchall()
+    # Add farmer name to product dicts for display
+    for p in category_products:
+        farmer = get_user_by_id(p['farmer_id'])
+        p['farmer_name'] = farmer['username'] if farmer else "Unknown"
     
-    # Simple subcategory filter if any (e.g., Apple)
+    # Simple subcategory filter (e.g., Apple)
     subcat = request.args.get('subcat')
     if subcat:
-        products = [p for p in products if subcat.lower() in p['name'].lower()]
+        category_products = [p for p in category_products if subcat.lower() in p['name'].lower()]
 
-    conn.close()
-    return render_template('category.html', category=cat_name, products=products)
+    return render_template('category.html', category=cat_name, products=category_products)
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
@@ -76,13 +70,7 @@ def login():
         username = request.form['username']
         password = request.form['password']
         
-        conn = get_db_connection()
-        if not conn: return "DB Fail", 500
-        
-        cursor = conn.cursor(dictionary=True)
-        cursor.execute("SELECT * FROM users WHERE username = %s AND password = %s", (username, password))
-        user = cursor.fetchone()
-        conn.close()
+        user = next((u for u in USERS if u['username'] == username and u['password'] == password), None)
         
         if user:
             session['user_id'] = user['id']
@@ -108,66 +96,62 @@ def farmer_dashboard():
     if 'user_id' not in session or session['role'] != 'farmer':
         return redirect(url_for('login'))
         
-    conn = get_db_connection()
-    if not conn: return "DB Fail", 500
-    cursor = conn.cursor(dictionary=True)
-    
     if request.method == 'POST':
-        # Add a new product
-        name = request.form['name']
-        category_name = request.form['category']
-        price = request.form['price']
-        unit = request.form['unit']
-        
-        # Get category id
-        cursor.execute("SELECT id FROM categories WHERE name = %s", (category_name,))
-        cat = cursor.fetchone()
-        if cat:
-            cat_id = cat['id']
-            query = "INSERT INTO products (name, category_id, farmer_id, price, unit) VALUES (%s, %s, %s, %s, %s)"
-            cursor.execute(query, (name, cat_id, session['user_id'], price, unit))
-            conn.commit()
-            flash('Product listed successfully!', 'success')
+        # Add a new product to list
+        new_prod = {
+            "id": len(PRODUCTS) + 1,
+            "name": request.form['name'],
+            "category": request.form['category'],
+            "farmer_id": session['user_id'],
+            "price": float(request.form['price']),
+            "unit": request.form['unit']
+        }
+        PRODUCTS.append(new_prod)
+        flash('Product listed successfully!', 'success')
             
     # List farmer's products
-    cursor.execute("SELECT p.*, c.name as category_name FROM products p JOIN categories c ON p.category_id = c.id WHERE farmer_id = %s", (session['user_id'],))
-    my_products = cursor.fetchall()
+    my_products = [p for p in PRODUCTS if p['farmer_id'] == session['user_id']]
+    # Add category name for display consistency
+    for p in my_products:
+        p['category_name'] = p['category']
     
     # Get all retailers who ordered from this farmer
-    query_retailers = """
-    SELECT DISTINCT u.username, u.contact_info, o.status, o.order_date
-    FROM users u 
-    JOIN orders o ON u.id = o.retailer_id 
-    JOIN products p ON o.product_id = p.id 
-    WHERE p.farmer_id = %s
-    """
-    cursor.execute(query_retailers, (session['user_id'],))
-    retailers = cursor.fetchall()
+    relevant_orders = []
+    farmer_product_ids = [p['id'] for p in my_products]
     
-    conn.close()
-    return render_template('farmer_dash.html', products=my_products, retailers=retailers)
+    for o in ORDERS:
+        if o['product_id'] in farmer_product_ids:
+            retailer = get_user_by_id(o['retailer_id'])
+            relevant_orders.append({
+                "username": retailer['username'] if retailer else "Unknown",
+                "contact_info": retailer['contact_info'] if retailer else "N/A",
+                "status": o['status'],
+                "order_date": "Recently"
+            })
+    
+    return render_template('farmer_dash.html', products=my_products, retailers=relevant_orders)
 
 @app.route('/retailer/dashboard')
 def retailer_dashboard():
     if 'user_id' not in session or session['role'] != 'retailer':
         return redirect(url_for('login'))
         
-    conn = get_db_connection()
-    if not conn: return "DB Fail", 500
-    cursor = conn.cursor(dictionary=True)
-    
     # Retailer tracking orders
-    query = """
-    SELECT o.*, p.name as product_name, u.username as farmer_name, u.contact_info as farmer_contact
-    FROM orders o 
-    JOIN products p ON o.product_id = p.id 
-    JOIN users u ON p.farmer_id = u.id 
-    WHERE o.retailer_id = %s
-    """
-    cursor.execute(query, (session['user_id'],))
-    my_orders = cursor.fetchall()
+    my_orders = []
+    for o in ORDERS:
+        if o['retailer_id'] == session['user_id']:
+            product = next((p for p in PRODUCTS if p['id'] == o['product_id']), None)
+            farmer = get_user_by_id(product['farmer_id']) if product else None
+            
+            my_orders.append({
+                "product_name": product['name'] if product else "Unknown",
+                "farmer_name": farmer['username'] if farmer else "Unknown",
+                "farmer_contact": farmer['contact_info'] if farmer else "N/A",
+                "quantity": o['quantity'],
+                "status": o['status'],
+                "order_date": "Recently"
+            })
     
-    conn.close()
     return render_template('retailer_dash.html', orders=my_orders)
 
 @app.route('/order/<int:product_id>', methods=['POST'])
@@ -180,15 +164,16 @@ def place_order(product_id):
     except (ValueError, TypeError):
         qty = 1
     
-    conn = get_db_connection()
-    if not conn: 
-        flash("Could not connect to database. Please ensure MySQL is running.", "danger")
-        return redirect(url_for('home'))
-        
-    cursor = conn.cursor()
-    cursor.execute("INSERT INTO orders (retailer_id, product_id, quantity) VALUES (%s, %s, %s)", (session['user_id'], product_id, qty))
-    conn.commit()
-    conn.close()
+    # Create mock order
+    new_order = {
+        "id": len(ORDERS) + 1,
+        "retailer_id": session['user_id'],
+        "product_id": product_id,
+        "quantity": qty,
+        "status": "pending"
+    }
+    ORDERS.append(new_order)
+    
     flash('Order placed successfully!', 'success')
     return redirect(url_for('retailer_dashboard'))
 
