@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ category.capitalize() }} | Krushi Byapar</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <nav>
+        <div class="logo">Krushi Byapar</div>
+        <ul class="nav-links">
+            <li><a href="/home">Home</a></li>
+            <li><a href="/login">Dashboard Access</a></li>
+        </ul>
+        <a href="/home" class="btn-primary">Browse All</a>
+    </nav>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }}">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <header class="hero" style="padding: 50px;">
+        <h1>Market: {{ category.capitalize() }}</h1>
+        <p>Search for specific products, like "Apples".</p>
+        <form method="GET" style="margin-top: 20px;">
+            <input type="text" name="subcat" placeholder="Filter e.g. Apples" style="width: 300px;">
+            <button type="submit" class="btn-primary" style="background: var(--accent-color); border: none; cursor: pointer;">Search</button>
+        </form>
+    </header>
+
+    <main class="product-grid">
+        {% if products %}
+            {% for product in products %}
+            <div class="product-card">
+                <div class="product-image" style="background: #e0f2f1; display:flex; align-items:center; justify-content:center; font-size: 5rem;">
+                    {% if category == 'fruits' %}🍎
+                    {% elif category == 'vegetables' %}🥦
+                    {% elif category == 'grains' %}🌾
+                    {% elif category == 'spices' %}🌶️
+                    {% endif %}
+                </div>
+                <div class="product-info">
+                    <h3>{{ product.name }}</h3>
+                    <p style="color: var(--primary-color);">Farmer: <strong>{{ product.farmer_name }}</strong></p>
+                    <p class="price-tag">{{ product.price }} Rupees per {{ product.unit }}</p>
+                    <hr style="margin: 15px 0; border: 0.5px solid #eee;">
+                    <form action="/order/{{ product.id }}" method="POST">
+                        <label>Quantity:</label>
+                        <input type="number" name="quantity" value="1" min="1" style="width: 60px; margin-right: 10px;">
+                        <button type="submit" class="btn-primary">Order Now</button>
+                    </form>
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div style="text-align: center; grid-column: 1/-1; padding: 50px;">
+                <h3>No products found in this category yet.</h3>
+                <p>Check back later or browse other sections.</p>
+            </div>
+        {% endif %}
+    </main>
+
+    <footer class="footer">
+        <p>© 2026 Krushi Byapar | Sustainable Agriculture Marketplace</p>
+    </footer>
+</body>
+</html>

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Krushi Byapar | Home</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <nav>
+        <div class="logo">Krushi Byapar</div>
+        <ul class="nav-links">
+            <li><a href="/home">Market</a></li>
+            <li><a href="/login">Dashboard Access</a></li>
+        </ul>
+        <a href="/login" class="btn-primary">Become a Partner</a>
+    </nav>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }}">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <header class="hero">
+        <div class="container">
+            <h1>Fresh From the Field, Direct to You</h1>
+            <p>Select a category to explore available local produce.</p>
+        </div>
+    </header>
+
+    <main>
+        <div class="category-section">
+            {% for cat in categories %}
+            <div class="category-card" onclick="window.location.href='/category/{{cat}}'">
+                <div class="cat-icon" style="font-size: 3rem;">
+                    {% if cat == 'fruits' %}🍎
+                    {% elif cat == 'vegetables' %}🥦
+                    {% elif cat == 'grains' %}🌾
+                    {% elif cat == 'spices' %}🌶️
+                    {% endif %}
+                </div>
+                <h3>{{ cat.capitalize() }}</h3>
+                <p>Explore variety of {{cat}} from local farmers.</p>
+            </div>
+            {% endfor %}
+        </div>
+        
+        <div style="text-align: center; margin-top: 50px; padding: 50px; background: white;">
+            <h2>How it Works</h2>
+            <div class="dash-sections">
+                <div class="dash-card">
+                    <h4>For Farmers</h4>
+                    <p>List your harvest, set your price, and get discovered by top retailers.</p>
+                </div>
+                <div class="dash-card">
+                    <h4>For Retailers</h4>
+                    <p>Browse fresh stock, compare prices, and manage multiple suppliers effortlessly.</p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <p>© 2026 Krushi Byapar | Sustainable Agriculture Marketplace</p>
+    </footer>
+</body>
+</html>

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Retailer Dashboard | Krushi Byapar</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <nav>
+        <div class="logo">Krushi Byapar</div>
+        <ul class="nav-links">
+            <li><a href="/home">Market</a></li>
+            <li><a href="/logout">Logout ({{ session['username'] }})</a></li>
+        </ul>
+        <a href="/home" class="btn-primary">Browse Stocks</a>
+    </nav>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }}">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <main class="dashboard-container">
+        <h1>Retailer Dashboard</h1>
+        <p>Track your past orders and manage your supplier relationships.</p>
+
+        <div class="dash-sections">
+            <!-- Order History Section -->
+            <div class="dash-card">
+                <h3>Current & Past Requests</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Product</th>
+                            <th>Supplier</th>
+                            <th>Quantity</th>
+                            <th>Status</th>
+                            <th>Order Date</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if orders %}
+                            {% for o in orders %}
+                            <tr>
+                                <td>{{ o.product_name }}</td>
+                                <td>{{ o.farmer_name }}</td>
+                                <td>{{ o.quantity }}</td>
+                                <td><span class="status-{{ o.status }}">{{ o.status }}</span></td>
+                                <td>{{ o.order_date }}</td>
+                            </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr><td colspan="5">You haven't placed any orders yet.</td></tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Manage Suppliers Section -->
+            <div class="dash-card">
+                <h3>Supplier History & Contacts</h3>
+                <p>Quick lookup for farmers you've worked with before.</p>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Supplier Name</th>
+                            <th>Contact Info</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if orders %}
+                            {% for o in orders %}
+                            <tr>
+                                <td>{{ o.farmer_name }}</td>
+                                <td>{{ o.farmer_contact }}</td>
+                                <td><a href="#" style="color: var(--primary-color);">Message Supplier</a></td>
+                            </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr><td colspan="3">No supplier history found.</td></tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <p>© 2026 Krushi Byapar | Sustainable Agriculture Marketplace</p>
+    </footer>
+</body>
+</html>
